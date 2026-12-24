@@ -12,7 +12,7 @@ if [ -z "$API_KEY" ] || [ -z "$DOMAIN" ] || [ -z "$REFRESH_TIME" ]; then
 fi
 
 # Your script logic here, using $API_KEY, $DOMAIN, and $REFRESH_TIME
-echo "API Key: $API_KEY"
+echo "API Key: [redacted]"
 echo "Domain: $DOMAIN"
 echo "Refresh Time: $REFRESH_TIME seconds"
 
