@@ -18,13 +18,13 @@ if [ "$TOKEN" == "" ] || [ "$domain_name" == "" ]; then
 fi
 
 
-root_domain=$(echo $domain_name | awk -F\. '{print $(NF-1) FS $NF}' )
+root_domain=$(echo "$domain_name" | awk -F\. '{print $(NF-1) FS $NF}')
 
 ###check if its a root domain ro subdomain
-if [ "$(echo $domain_name | awk -F"." '{print $3}')" == "" ] ; then
+if [ "$domain_name" = "$root_domain" ] ; then
 	subdomain="@"
-else 
-	subdomain=$(echo $domain_name | awk -F"." '{print $1}')
+else
+	subdomain="${domain_name%."$root_domain"}"
 fi
 
 ### get current IP From Arvancloud DNS
@@ -33,8 +33,8 @@ data=$(curl -s -L -X GET \
    -H "Content-Type: application/json" \
    -H "Accept: application/json" \
    -H "Authorization: ${TOKEN}")
-current_IP=$(echo $data | jq '.data[] | select(.type=="a") |  select(.name=="'$subdomain'") ' | jq '.value[].ip' 2> /dev/null  | sed 's/^"\(.*\)".*/\1/') 
-domain_id=$(echo $data |  jq '.data[] | select(.type=="a")   |  select(.name=="'$subdomain'") ' | jq '.id' 2> /dev/null | sed 's/^"\(.*\)".*/\1/' )
+current_IP=$(jq -r --arg name "$subdomain" '.data[] | select(.type=="a" and .name==$name) | .value[].ip' <<<"$data" 2> /dev/null | head -n 1)
+domain_id=$(jq -r --arg name "$subdomain" '.data[] | select(.type=="a" and .name==$name) | .id' <<<"$data" 2> /dev/null | head -n 1)
 
 ### get system's current IP
 if [ "$IP" == "" ]; then
@@ -49,7 +49,7 @@ if [ "$IP" == "" ]; then
 fi
 
 ### set System's current IP into Arvancloud DNS
-if  [ "${current_IP}" == "${response}" ] ; then
+if  [ "${current_IP}" == "${IP}" ] ; then
 	echo "No action Needed"
 else
     if [ "${domain_id}" != "" ]; then
@@ -57,13 +57,13 @@ else
        -H "Content-Type: application/json" \
        -H "Accept: application/json" \
        -H "Authorization: ${TOKEN}" \
-       -d "{ \"name\": \"$subdomain\", \"type\": \"a\", \"value\": [{\"ip\": \"$IP\"}]}")
+       -d "$(jq -cn --arg name "$subdomain" --arg ip "$IP" '{name: $name, type: "a", value: [{ip: $ip}]}')")
    else
        PutNewIP=$(curl -s -L -X POST "https://napi.arvancloud.ir/cdn/4.0/domains/$root_domain/dns-records/" \
        -H "Content-Type: application/json" \
        -H "Accept: application/json" \
        -H "Authorization: ${TOKEN}" \
-       -d "{ \"name\": \"$subdomain\", \"type\": \"a\", \"value\": [{\"ip\": \"$IP\"}]}")
+       -d "$(jq -cn --arg name "$subdomain" --arg ip "$IP" '{name: $name, type: "a", value: [{ip: $ip}]}')")
    fi
 echo $PutNewIP
 fi
